@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>星渊史莱姆 · Astral Slime</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Top Gameplay HUD -->
+      <header id="hud" class="hud hidden">
+        <div class="hud-card hud-left">
+          <div class="tier-row">
+            <span id="hud-level-badge" class="level-badge">Lv.1</span>
+            <span id="hud-species-name" class="species-name">微光史莱姆</span>
+            <span id="hud-source-pill" class="source-pill">鼠标控制</span>
+          </div>
+          <div class="bar-group">
+            <div class="bar-label">
+              <span>进化经验</span>
+              <span id="hud-xp-text">0 / 60</span>
+            </div>
+            <div class="bar-track">
+              <div id="hud-xp-fill" class="bar-fill xp-fill"></div>
+            </div>
+          </div>
+          <div class="bar-group">
+            <div class="bar-label">
+              <span>冲刺能量 (张开→握拳 / 双击)</span>
+              <span id="hud-stamina-text">100%</span>
+            </div>
+            <div class="bar-track">
+              <div id="hud-stamina-fill" class="bar-fill stamina-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div id="hud-wave-pill" class="wave-pill">
+            <span class="wave-icon">✦</span>
+            <span class="wave-label">星尘潮汐刷新</span>
+            <strong id="hud-wave-timer">01:00</strong>
+          </div>
+          <div id="hud-threat-banner" class="threat-banner hidden">
+            ⚠ 附近有高等级掠食者！
+          </div>
+        </div>
+
+        <div class="hud-card hud-right">
+          <div class="stats-grid">
+            <div class="stat-item">
+              <span class="stat-label">存活时间</span>
+              <strong id="hud-time">00:00</strong>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">当前得分</span>
+              <strong id="hud-score">0</strong>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">历史最高</span>
+              <strong id="hud-best">0</strong>
+            </div>
+          </div>
+          <div class="hud-actions">
+            <select id="control-mode-select" class="ctrl-select" title="控制模式">
+              <option value="auto">控制: 自动</option>
+              <option value="camera">控制: 仅手势</option>
+              <option value="mouse">控制: 仅鼠标</option>
+            </select>
+            <button id="btn-toggle-cam" class="hud-btn" type="button">
+              📷 开启手势
+            </button>
+            <button id="btn-toggle-sound" class="hud-btn icon-btn" type="button" title="音效开关">
+              🔊
+            </button>
+            <button id="btn-pause" class="hud-btn icon-btn" type="button" title="暂停 (空格)">
+              ⏸
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Bottom-Left Webcam Hand Tracking Mini-HUD -->
+      <aside id="cam-hud" class="cam-hud hidden">
+        <div class="cam-header">
+          <span class="cam-title">手势视觉追踪</span>
+          <button id="btn-calibrate" class="cam-mini-btn" type="button" title="将当前手指位置设为中心 (C)">
+            校准 (C)
+          </button>
+        </div>
+        <div class="cam-preview-wrap">
+          <video id="webcam-video" playsinline muted class="hidden-video"></video>
+          <canvas id="webcam-overlay" width="224" height="168"></canvas>
+        </div>
+        <div id="cam-status" class="cam-status">等待开启摄像头...</div>
+        <div class="cam-legend">
+          <span>☝️ 食指: 转向</span>
+          <span>🖐️→✊: 加速</span>
+          <span>🖐️ 保持: 暂停</span>
+        </div>
+      </aside>
+
+      <!-- Start Screen Overlay -->
+      <section id="menu-overlay" class="overlay menu-overlay">
+        <img
+          src="./assets/slime-cover.jpg"
+          alt="星渊史莱姆封面"
+          class="cover-backdrop"
+        />
+        <div class="cover-scrim"></div>
+
+        <div class="menu-content">
+          <div class="eyebrow">BIOLUMINESCENT ECOSYSTEM · 无尽生态进化</div>
+          <h1 class="game-title">星渊史莱姆</h1>
+          <p class="game-subtitle">
+            在封闭星海吞噬微光与低阶生灵，经历七阶几何棱镜进化。伸出食指或轻移鼠标，带领你的史莱姆在无尽深渊中存活下去。
+          </p>
+
+          <div class="rules-grid">
+            <div class="rule-card">
+              <div class="rule-title">🐟 大鱼吃小鱼生态</div>
+              <p>高等级物种直接吞噬低等级生物获取大量经验升级；同等级碰撞弹开。</p>
+            </div>
+            <div class="rule-card">
+              <div class="rule-title">✦ 每分钟星尘潮汐</div>
+              <p>封闭海域每 60 秒刷新一次随机漂泊的食物，所有等级生物皆可吞食。</p>
+            </div>
+            <div class="rule-card">
+              <div class="rule-title">☝️ 手势 + 鼠标双操控</div>
+              <p>角色持续游动，食指/鼠标仅改方向；张开手→握拳或双击短暂加速；一直张开或空格暂停。</p>
+            </div>
+          </div>
+
+          <div id="menu-cam-error" class="cam-error hidden"></div>
+
+          <div class="menu-buttons">
+            <button id="btn-start-cam" class="btn-primary" type="button">
+              📷 开启手势识别开始游戏
+            </button>
+            <button id="btn-start-mouse" class="btn-secondary" type="button">
+              🖱️ 直接使用鼠标游玩
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="pause-overlay" class="overlay modal-overlay hidden">
+        <div class="modal-card">
+          <div class="modal-eyebrow">SANCTUARY PAUSED</div>
+          <h2>星海时空已暂停</h2>
+          <p class="modal-hint">按 <strong>空格键</strong> 或 <strong>保持张开手掌</strong> 即可继续游动</p>
+
+          <div id="tier-ladder" class="tier-ladder"></div>
+
+          <div class="modal-actions">
+            <button id="btn-resume" class="btn-primary" type="button">▶ 继续游戏</button>
+            <button id="btn-restart-pause" class="btn-secondary" type="button">↻ 重新开始</button>
+            <button id="btn-back-menu-pause" class="btn-secondary" type="button">🏠 返回主菜单</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="gameover-overlay" class="overlay modal-overlay hidden">
+        <div class="modal-card gameover-card">
+          <div class="modal-eyebrow danger">ENDLESS RUN ENDED</div>
+          <h2>史莱姆已回归星尘</h2>
+          <p id="gameover-killer" class="modal-hint">被吞噬</p>
+
+          <div class="summary-grid">
+            <div class="summary-box">
+              <span>存活时长</span>
+              <strong id="go-time">00:00</strong>
+            </div>
+            <div class="summary-box">
+              <span>本局得分</span>
+              <strong id="go-score">0</strong>
+            </div>
+            <div class="summary-box">
+              <span>历史最高分</span>
+              <strong id="go-best">0</strong>
+            </div>
+            <div class="summary-box">
+              <span>最终形态</span>
+              <strong id="go-tier">Lv.1</strong>
+            </div>
+            <div class="summary-box">
+              <span>吞噬生物</span>
+              <strong id="go-eaten">0</strong>
+            </div>
+            <div class="summary-box">
+              <span>吞食光点</span>
+              <strong id="go-food">0</strong>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button id="btn-restart" class="btn-primary" type="button">↻ 再来一局</button>
+            <button id="btn-back-menu" class="btn-secondary" type="button">返回主界面</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
